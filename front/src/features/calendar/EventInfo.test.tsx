@@ -43,7 +43,12 @@ function makeEvent(overrides: Partial<Event> = {}): Event {
 // Router wrapper for the linked-note chip (react-router Link context).
 function info(
   event: Event,
-  handlers: { onClose?: () => void; onEdit?: (e: Event) => void } = {},
+  handlers: {
+    onClose?: () => void;
+    onEdit?: (e: Event) => void;
+    onEditOccurrence?: (e: Event) => void;
+    onEditSeries?: (e: Event) => void;
+  } = {},
 ) {
   return (
     <MemoryRouter initialEntries={["/calendar"]}>
@@ -51,6 +56,8 @@ function info(
         event={event}
         onClose={handlers.onClose ?? (() => {})}
         onEdit={handlers.onEdit ?? (() => {})}
+        onEditOccurrence={handlers.onEditOccurrence}
+        onEditSeries={handlers.onEditSeries}
       />
     </MemoryRouter>
   );
@@ -120,6 +127,58 @@ describe("EventInfo", () => {
     fireEvent.click(screen.getByRole("button", { name: "Edit" }));
     expect(onEdit).toHaveBeenCalledWith(event);
     expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it("edits just the occurrence when the event is a detached exception", () => {
+    const onEditOccurrence = vi.fn();
+    const onEditSeries = vi.fn();
+    const event = makeEvent({
+      occurrence_date: "2026-10-19",
+      recur_freq: null,
+      master_event_id: "e_master",
+    });
+    render(info(event, { onEditOccurrence, onEditSeries }));
+
+    expect(screen.getByText("Occurrence on 2026-10-19")).toBeDefined();
+    expect(screen.queryByRole("button", { name: "Edit series" })).toBeNull();
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Edit this occurrence" }),
+    );
+    expect(onEditOccurrence).toHaveBeenCalledWith(event);
+    expect(onEditSeries).not.toHaveBeenCalled();
+  });
+
+  it("offers both occurrence and series edits for a recurring master", () => {
+    const onEditOccurrence = vi.fn();
+    const onEditSeries = vi.fn();
+    const event = makeEvent({
+      occurrence_date: "2026-10-19",
+      recur_freq: "weekly",
+    });
+    render(info(event, { onEditOccurrence, onEditSeries }));
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Edit this occurrence" }),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Edit series" }));
+    expect(onEditOccurrence).toHaveBeenCalledWith(event);
+    expect(onEditSeries).toHaveBeenCalledWith(event);
+  });
+
+  it("shows no edit action for an occurrence when no handler is wired", () => {
+    const event = makeEvent({
+      occurrence_date: "2026-10-19",
+      recur_freq: "weekly",
+    });
+    render(info(event));
+
+    expect(screen.queryByRole("button", { name: "Edit" })).toBeNull();
+    expect(
+      screen.queryByRole("button", { name: "Edit this occurrence" }),
+    ).toBeNull();
+    expect(screen.queryByRole("button", { name: "Edit series" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Close" })).toBeDefined();
   });
 
   it("closes on Close, Escape, or a backdrop click but not on the card", () => {

@@ -1,9 +1,9 @@
 // Inline mention tokens (DOMAIN.md D8): @[task:ID] / @[event:ID] /
-// @[note:ID] inside note body_md and event description. Opaque plain text
-// to the server — this module owns the grammar, the insert helper, and the
-// render-time resolution to titles. Pure: no DOM, no fetch.
+// @[note:ID] / @[scheduleSet:ID] inside note body_md and event description.
+// Opaque plain text to the server — this module owns the grammar, the insert
+// helper, and the render-time resolution to titles. Pure: no DOM, no fetch.
 
-export type MentionType = "task" | "event" | "note";
+export type MentionType = "task" | "event" | "note" | "scheduleSet";
 
 export interface MentionToken {
   type: MentionType;
@@ -25,7 +25,7 @@ export type MentionSegment =
 
 // ID charset: ULID (Crockford base32) and UUIDv4 (hex + hyphens) both fit;
 // a lone bad character fails the whole token so it stays plain text.
-const MENTION_RE = /@\[(task|event|note):([A-Za-z0-9_-]+)\]/g;
+const MENTION_RE = /@\[(task|event|note|scheduleSet):([A-Za-z0-9_-]+)\]/g;
 
 export function findMentions(text: string): MentionToken[] {
   const tokens: MentionToken[] = [];
@@ -60,6 +60,7 @@ export function insertMention(
 export function mentionRoute(type: MentionType, id: string): string {
   if (type === "task") return `/tasks?id=${encodeURIComponent(id)}`;
   if (type === "event") return `/calendar?event=${encodeURIComponent(id)}`;
+  if (type === "scheduleSet") return `/schedules/${encodeURIComponent(id)}`;
   return `/notes?id=${encodeURIComponent(id)}`;
 }
 

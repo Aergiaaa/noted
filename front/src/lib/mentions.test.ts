@@ -64,6 +64,7 @@ describe("mentionRoute", () => {
     expect(mentionRoute("task", "t1")).toBe("/tasks?id=t1");
     expect(mentionRoute("event", "e9")).toBe("/calendar?event=e9");
     expect(mentionRoute("note", "n9")).toBe("/notes?id=n9");
+    expect(mentionRoute("scheduleSet", "set_fall")).toBe("/schedules/set_fall");
   });
 });
 

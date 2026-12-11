@@ -23,10 +23,13 @@ const EMPTY_MESSAGE = "No events this week.";
 const RESTORE_FAILED = "Couldn't restore the event.";
 
 // One dialog at a time: the union makes view+create stacking unrepresentable.
+// editOccurrence creates a detached exception; editSeries edits the master.
 type Dialog =
   | { kind: "view"; event: Event }
   | { kind: "create"; start: Date }
-  | { kind: "edit"; event: Event };
+  | { kind: "edit"; event: Event }
+  | { kind: "editOccurrence"; event: Event }
+  | { kind: "editSeries"; event: Event };
 
 // Week cursor: the anchor date and the slide direction always move together.
 interface Cursor {
@@ -189,13 +192,32 @@ export default function CalendarPage() {
           event={dialog.event}
           onClose={() => setDialog(null)}
           onEdit={(event) => setDialog({ kind: "edit", event })}
+          onEditOccurrence={(event) =>
+            setDialog({ kind: "editOccurrence", event })
+          }
+          onEditSeries={(event) => setDialog({ kind: "editSeries", event })}
         />
       )}
 
-      {(dialog?.kind === "create" || dialog?.kind === "edit") && (
+      {(dialog?.kind === "create" ||
+        dialog?.kind === "edit" ||
+        dialog?.kind === "editOccurrence" ||
+        dialog?.kind === "editSeries") && (
         <CalendarEventForm
-          event={dialog.kind === "edit" ? dialog.event : null}
-          defaultStart={dialog.kind === "create" ? dialog.start : new Date()}
+          event={
+            dialog.kind === "edit" ||
+            dialog.kind === "editOccurrence" ||
+            dialog.kind === "editSeries"
+              ? dialog.event
+              : null
+          }
+          defaultStart={
+            dialog.kind === "create"
+              ? dialog.start
+              : dialog.kind === "editOccurrence"
+                ? new Date(dialog.event.starts_at)
+                : new Date()
+          }
           onClose={() => setDialog(null)}
           onSaved={events.refetch}
           onDeleted={(id) =>
@@ -204,6 +226,16 @@ export default function CalendarPage() {
               kind: "success",
               action: { label: "Undo", onAction: () => undoDelete(id) },
             })
+          }
+          scheduleSetId={
+            dialog.kind === "editOccurrence"
+              ? (dialog.event.schedule_set_id ?? null)
+              : null
+          }
+          masterEventId={
+            dialog.kind === "editOccurrence"
+              ? (dialog.event.master_event_id ?? null)
+              : null
           }
         />
       )}

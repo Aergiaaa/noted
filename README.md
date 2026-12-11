@@ -114,4 +114,4 @@ docker compose -f docker-compose.yml run --rm api backup
 
 ## License
 
-MIT — see [LICENSE](LICENSE).
+MIT — see [LICENSE](https://github.com/Aergiaaa/noted?tab=readme-ov-file#MIT-1-ov-file).

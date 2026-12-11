@@ -1,12 +1,14 @@
--- name: ListEventsBetween :many
--- Overlap semantics: an event is in range if it starts before the range
--- ends and ends after the range starts (month/week/day grids).
--- Soft-deleted events are invisible (0004).
+-- name: ListEventsForRange :many
+-- One read for the grid: non-recurring rows overlapping [from, to] plus
+-- every recurring master (its anchor may sit outside the range; expansion
+-- happens in the service). Soft-deleted rows stay invisible (0004).
 SELECT *
 FROM events
-WHERE starts_at < sqlc.arg(to_time)
-  AND ends_at > sqlc.arg(from_time)
-  AND deleted_at IS NULL
+WHERE deleted_at IS NULL
+  AND (
+    (recur_freq IS NULL AND starts_at < sqlc.arg(to_time) AND ends_at > sqlc.arg(from_time))
+    OR recur_freq IS NOT NULL
+  )
 ORDER BY starts_at;
 
 -- name: GetEvent :one
@@ -15,20 +17,41 @@ FROM events
 WHERE id = ?
   AND deleted_at IS NULL;
 
+-- name: ListEventsByScheduleSet :many
+-- GET /api/schedule-sets/:id lists every live member: recurring masters,
+-- singular events, and detached exceptions.
+SELECT *
+FROM events
+WHERE schedule_set_id = ?
+  AND deleted_at IS NULL
+ORDER BY starts_at, id;
+
 -- name: CreateEvent :one
-INSERT INTO events (id, title, starts_at, ends_at, description, note_id, created_at, updated_at)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+INSERT INTO events (
+    id, title, starts_at, ends_at, description, note_id,
+    schedule_set_id, recur_freq, recur_interval, recur_days,
+    recur_start_time, recur_end_time, master_event_id,
+    created_at, updated_at
+)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 RETURNING *;
 
 -- name: UpdateEvent :one
 -- Full-column update: the service reads, merges the PATCH, and writes back.
 UPDATE events
-SET title       = ?,
-    starts_at   = ?,
-    ends_at     = ?,
-    description = ?,
-    note_id     = ?,
-    updated_at  = ?
+SET title           = ?,
+    starts_at       = ?,
+    ends_at         = ?,
+    description     = ?,
+    note_id         = ?,
+    schedule_set_id = ?,
+    recur_freq      = ?,
+    recur_interval  = ?,
+    recur_days      = ?,
+    recur_start_time = ?,
+    recur_end_time   = ?,
+    master_event_id  = ?,
+    updated_at       = ?
 WHERE id = ?
 RETURNING *;
 

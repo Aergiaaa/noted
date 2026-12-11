@@ -25,9 +25,22 @@ const TASK = {
   completed_at: null,
 };
 
+const SET = {
+  id: "set_fall",
+  name: "Fall 2026",
+  starts_on: "2026-09-01",
+  ends_on: "2026-12-20",
+  color_token: 0,
+  created_at: "2026-09-01T00:00:00Z",
+  updated_at: "2026-09-01T00:00:00Z",
+};
+
 function listFetcher() {
   const spy = vi.fn((input: unknown) => {
     const url = String(input);
+    if (url.includes("/schedule-sets")) {
+      return Promise.resolve(jsonResponse({ data: [SET] }));
+    }
     if (url.includes("/tasks")) {
       return Promise.resolve(jsonResponse({ data: [TASK] }));
     }
@@ -104,6 +117,7 @@ describe("MentionInsert", () => {
       "Buy keyboard",
       "Dentist",
       "Groceries",
+      "Fall 2026",
     ]);
     expect(
       (screen.getByLabelText("Insert mention") as HTMLSelectElement).disabled,

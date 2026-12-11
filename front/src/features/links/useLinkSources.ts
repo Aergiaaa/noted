@@ -5,11 +5,13 @@ import {
   type EventsResponse,
   type Note,
   type NotesResponse,
+  type ScheduleSet,
+  type ScheduleSetsResponse,
   type Task,
   type TasksResponse,
 } from "../../lib/api";
 
-export type LinkKind = "task" | "event" | "note";
+export type LinkKind = "task" | "event" | "note" | "scheduleSet";
 
 // The events endpoint needs a from/to pair (API.md); a wide window covers
 // every event a link could ever target without a dedicated all-events mode.
@@ -19,19 +21,21 @@ export interface LinkSources {
   tasks: Task[];
   events: Event[];
   notes: Note[];
+  scheduleSets: ScheduleSet[];
   loading: boolean;
 }
 
 // Fetch the entity lists that pickers and chips resolve titles from.
 // Callers pass a module-level kind list (the effect keys on the joined
 // string, so inline arrays don't refetch); fetch order is fixed
-// task → event → note so call sequences stay deterministic in tests.
+// task → event → note → scheduleSet so call sequences stay deterministic in tests.
 export function useLinkSources(kinds: readonly LinkKind[]): LinkSources {
   const key = kinds.join(",");
   const [sources, setSources] = useState<LinkSources>({
     tasks: [],
     events: [],
     notes: [],
+    scheduleSets: [],
     loading: key !== "",
   });
 
@@ -45,6 +49,7 @@ export function useLinkSources(kinds: readonly LinkKind[]): LinkSources {
       tasks: [],
       events: [],
       notes: [],
+      scheduleSets: [],
       loading: false,
     };
 
@@ -70,6 +75,14 @@ export function useLinkSources(kinds: readonly LinkKind[]): LinkSources {
       jobs.push(
         api<NotesResponse>("/notes").then((res) => {
           loaded.notes = res.data;
+        }),
+      );
+    }
+
+    if (wanted.has("scheduleSet")) {
+      jobs.push(
+        api<ScheduleSetsResponse>("/schedule-sets").then((res) => {
+          loaded.scheduleSets = res.data;
         }),
       );
     }
