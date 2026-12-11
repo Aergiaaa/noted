@@ -8,6 +8,7 @@ const links = [
   { to: "/tasks", label: "Tasks" },
   { to: "/notes", label: "Notes" },
   { to: "/finance", label: "Finance" },
+  { to: "/schedules", label: "Schedules" },
 ];
 
 export default function AppShell({ children }: { children: ReactNode }) {

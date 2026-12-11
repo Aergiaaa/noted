@@ -26,8 +26,8 @@ func TestLoadMigrations_embeddedInitFound(t *testing.T) {
 	if err != nil {
 		t.Fatalf("loadMigrations: %v", err)
 	}
-	if len(ms) != 5 {
-		t.Fatalf("len = %d, want 5", len(ms))
+	if len(ms) != 6 {
+		t.Fatalf("len = %d, want 6", len(ms))
 	}
 	if ms[0].version != 1 || ms[0].name != "0001_init.sql" {
 		t.Fatalf("got %+v, want version 1 / 0001_init.sql", ms[0])
@@ -52,6 +52,18 @@ func TestLoadMigrations_embeddedInitFound(t *testing.T) {
 	}
 	if !strings.Contains(ms[3].body, "deleted_at") {
 		t.Fatalf("body missing schema:\n%s", ms[3].body)
+	}
+	if ms[4].version != 5 || ms[4].name != "0005_wallets.sql" {
+		t.Fatalf("got %+v, want version 5 / 0005_wallets.sql", ms[4])
+	}
+	if !strings.Contains(ms[4].body, "CREATE TABLE wallets") {
+		t.Fatalf("body missing schema:\n%s", ms[4].body)
+	}
+	if ms[5].version != 6 || ms[5].name != "0006_schedule_sets.sql" {
+		t.Fatalf("got %+v, want version 6 / 0006_schedule_sets.sql", ms[5])
+	}
+	if !strings.Contains(ms[5].body, "CREATE TABLE schedule_sets") {
+		t.Fatalf("body missing schema:\n%s", ms[5].body)
 	}
 }
 

@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef, useState } from "react";
 import { insertMention, type MentionType } from "../../lib/mentions";
 import { useLinkSources } from "./useLinkSources";
 
-const MENTION_SOURCES = ["task", "event", "note"] as const;
+const MENTION_SOURCES = ["task", "event", "note", "scheduleSet"] as const;
 
 interface MentionInsertProps {
   text: string;
@@ -71,6 +71,10 @@ function MentionPicker({
     { kind: "task", items: sources.tasks },
     { kind: "event", items: sources.events },
     { kind: "note", items: sources.notes },
+    {
+      kind: "scheduleSet",
+      items: sources.scheduleSets.map((s) => ({ id: s.id, title: s.name })),
+    },
   ];
 
   return (

@@ -298,6 +298,24 @@ describe("selectors - finance (F9)", () => {
       expect(result.get("note:n1")).toBe("Note n1");
     });
 
+    it("maps schedule sets to their detail route keys", () => {
+      const result = createLinkTitleMap({
+        scheduleSets: [
+          {
+            id: "set_fall",
+            name: "Fall 2026",
+            starts_on: "2026-09-01",
+            ends_on: "2026-12-20",
+            color_token: 0,
+            created_at: "2026-09-01T00:00:00Z",
+            updated_at: "2026-09-01T00:00:00Z",
+          },
+        ],
+      });
+
+      expect(result.get("scheduleSet:set_fall")).toBe("Fall 2026");
+    });
+
     it("handles undefined sources gracefully", () => {
       const result = createLinkTitleMap({});
 

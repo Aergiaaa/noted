@@ -31,6 +31,17 @@ const EVENT_COLORS = [
   },
 ] as const;
 
+const PALETTE_DOT = [
+  "bg-primary",
+  "bg-secondary",
+  "bg-accent",
+  "bg-info",
+  "bg-success",
+  "bg-warning",
+] as const;
+
+export const PALETTE_COLORS = PALETTE_DOT;
+
 // djb2 over the id bytes: tiny, stable across sessions and refetches,
 // and well-spread for ULID-ish ids.
 export function eventColorIndex(id: string): number {

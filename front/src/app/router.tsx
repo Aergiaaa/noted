@@ -7,6 +7,8 @@ import DashboardPage from "../pages/DashboardPage";
 import FinancePage from "../pages/FinancePage";
 import LoginPage from "../pages/LoginPage";
 import NotesPage from "../pages/NotesPage";
+import ScheduleSetDetailPage from "../pages/ScheduleSetDetailPage";
+import ScheduleSetsPage from "../pages/ScheduleSetsPage";
 import TasksPage from "../pages/TasksPage";
 
 // The guard as structure: module routes hang off this layout route, so a
@@ -64,6 +66,8 @@ export function App() {
           <Route path="/tasks" element={<TasksPage />} />
           <Route path="/notes" element={<NotesPage />} />
           <Route path="/finance" element={<FinancePage />} />
+          <Route path="/schedules" element={<ScheduleSetsPage />} />
+          <Route path="/schedules/:id" element={<ScheduleSetDetailPage />} />
         </Route>
         <Route
           path="*"
