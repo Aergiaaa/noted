@@ -64,6 +64,37 @@ function renderForm(set: ScheduleSet | null) {
   );
 }
 
+// Drive a DatePicker the way a user would: open the panel, click the day in
+// cally's shadow DOM, close it via the trigger.
+async function pickDay(label: string, day: string) {
+  const trigger = screen.getByLabelText(label);
+  fireEvent.click(trigger);
+  const host = document.querySelector(
+    '[data-testid="picker-panel"] calendar-date',
+  ) as HTMLElement;
+  await waitFor(() =>
+    expect(
+      host.shadowRoot?.querySelectorAll("button").length ?? 0,
+    ).toBeGreaterThan(0),
+  );
+  const month = host.querySelector("calendar-month") as HTMLElement;
+  const button = Array.from(
+    month.shadowRoot?.querySelectorAll("button") ?? [],
+  ).find((b) => b.textContent === day);
+  fireEvent.click(button as HTMLElement);
+  fireEvent.click(trigger);
+}
+
+function savedBody(fetchMock: ReturnType<typeof vi.fn>, method: string) {
+  const call = fetchMock.mock.calls.find(
+    (c) => (c[1] as RequestInit)?.method === method,
+  );
+  return JSON.parse((call![1] as { body: string }).body) as Record<
+    string,
+    unknown
+  >;
+}
+
 describe("ScheduleSetForm", () => {
   it("renders create form with defaults", () => {
     vi.stubGlobal("fetch", fetchRouter());
@@ -145,6 +176,27 @@ describe("ScheduleSetForm", () => {
       ([, init]) => (init as RequestInit).method === "PATCH",
     );
     expect(patchCall?.[0]).toBe("/api/schedule-sets/set_fall");
+  });
+
+  it("sends date-only values after picking both dates", async () => {
+    const fetchMock = fetchRouter(200);
+    vi.stubGlobal("fetch", fetchMock);
+    renderForm(EXISTING);
+
+    await pickDay("Starts on", "10");
+    await pickDay("Ends on", "25");
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    await waitFor(() =>
+      expect(
+        fetchMock.mock.calls.some(
+          (c) => (c[1] as RequestInit)?.method === "PATCH",
+        ),
+      ).toBe(true),
+    );
+    const body = savedBody(fetchMock, "PATCH");
+    expect(body.starts_on).toBe("2026-09-10");
+    expect(body.ends_on).toBe("2026-12-25");
   });
 
   it("closes on cancel", () => {

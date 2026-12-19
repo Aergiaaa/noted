@@ -2,6 +2,7 @@ import { useState, type SubmitEvent } from "react";
 import { api, errorLines } from "../../lib/api";
 import Modal from "../../components/ui/Modal";
 import DatePicker from "../calendar/DatePicker";
+import { toDayKey } from "../../lib/format";
 
 const SAVE_FAILED = "Couldn't save the schedule set.";
 const NAME_REQUIRED = "Name is required.";
@@ -34,12 +35,13 @@ export default function ScheduleSetForm({
   onSaved,
 }: ScheduleSetFormProps) {
   const [name, setName] = useState(set?.name ?? "");
+  // Date-only state (YYYY-MM-DD local). DatePicker speaks naive datetimes
+  // (YYYY-MM-DDTHH:MM), so the form adapts at its boundary: feed it
+  // T00:00 and slice the date back off on change.
   const [startsOn, setStartsOn] = useState(
-    set?.starts_on ?? new Date().toISOString().slice(0, 10),
+    set?.starts_on ?? toDayKey(new Date()),
   );
-  const [endsOn, setEndsOn] = useState(
-    set?.ends_on ?? new Date().toISOString().slice(0, 10),
-  );
+  const [endsOn, setEndsOn] = useState(set?.ends_on ?? toDayKey(new Date()));
   const [colorToken, setColorToken] = useState(set?.color_token ?? 0);
   const [errors, setErrors] = useState<string[]>([]);
   const [saving, setSaving] = useState(false);
@@ -112,15 +114,19 @@ export default function ScheduleSetForm({
             </span>
             <DatePicker
               label="Starts on"
-              value={startsOn}
-              onChange={setStartsOn}
+              value={`${startsOn}T00:00`}
+              onChange={(value) => setStartsOn(value.slice(0, 10))}
             />
           </div>
           <div>
             <span className="label-text text-xs uppercase text-base-content/60">
               Ends on
             </span>
-            <DatePicker label="Ends on" value={endsOn} onChange={setEndsOn} />
+            <DatePicker
+              label="Ends on"
+              value={`${endsOn}T00:00`}
+              onChange={(value) => setEndsOn(value.slice(0, 10))}
+            />
           </div>
         </div>
         <div className="block">
