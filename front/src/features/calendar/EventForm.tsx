@@ -79,6 +79,9 @@ export default function EventForm({
   // Show recurrence section only when inside a set and not a detached exception.
   const masterEventId = propMasterEventId ?? event?.master_event_id ?? null;
   const showRecurrence = setId && !masterEventId;
+  // One clock at a time: with a rule active, the recurrence window governs
+  // every occurrence, so the main Starts/Ends times would be dead inputs.
+  const hasRecurrenceRule = Boolean(showRecurrence && recurFreq);
 
   // Keep recurDays normalized (sorted, unique).
   useEffect(() => {
@@ -140,10 +143,18 @@ export default function EventForm({
     setErrors([]);
     setSaving(true);
     const trimmed = sanitizeBody(description);
+    // With a rule active the recurrence window is the event's clock: the
+    // master row opens at its first occurrence, not at the hidden defaults.
+    const effectiveStarts = hasRecurrenceRule
+      ? `${starts.slice(0, 10)}T${recurStartTime}`
+      : starts;
+    const effectiveEnds = hasRecurrenceRule
+      ? `${ends.slice(0, 10)}T${recurEndTime}`
+      : ends;
     const core = {
       title: sanitizeLine(title),
-      starts_at: new Date(starts).toISOString(),
-      ends_at: new Date(ends).toISOString(),
+      starts_at: new Date(effectiveStarts).toISOString(),
+      ends_at: new Date(effectiveEnds).toISOString(),
       description: trimmed === "" ? undefined : trimmed,
     };
     // Create omits empty links; PATCH always sends them so "" clears
@@ -228,27 +239,36 @@ export default function EventForm({
             <div className="min-w-0 flex-1">
               <DatePicker label="Starts" value={starts} onChange={setStarts} />
             </div>
-            <TimeInput
-              label="Starts hour"
-              value={starts.slice(11, 13)}
-              max={23}
-              onChange={(hour) =>
-                setStarts(`${starts.slice(0, 10)}T${hour}:${starts.slice(14)}`)
-              }
-            />
-            <span aria-hidden="true" className="text-sm text-base-content/60">
-              :
-            </span>
-            <TimeInput
-              label="Starts minute"
-              value={starts.slice(14, 16)}
-              max={59}
-              onChange={(minute) =>
-                setStarts(
-                  `${starts.slice(0, 10)}T${starts.slice(11, 13)}:${minute}`,
-                )
-              }
-            />
+            {!hasRecurrenceRule && (
+              <>
+                <TimeInput
+                  label="Starts hour"
+                  value={starts.slice(11, 13)}
+                  max={23}
+                  onChange={(hour) =>
+                    setStarts(
+                      `${starts.slice(0, 10)}T${hour}:${starts.slice(14)}`,
+                    )
+                  }
+                />
+                <span
+                  aria-hidden="true"
+                  className="text-sm text-base-content/60"
+                >
+                  :
+                </span>
+                <TimeInput
+                  label="Starts minute"
+                  value={starts.slice(14, 16)}
+                  max={59}
+                  onChange={(minute) =>
+                    setStarts(
+                      `${starts.slice(0, 10)}T${starts.slice(11, 13)}:${minute}`,
+                    )
+                  }
+                />
+              </>
+            )}
           </div>
         </div>
         <div className="block">
@@ -259,25 +279,34 @@ export default function EventForm({
             <div className="min-w-0 flex-1">
               <DatePicker label="Ends" value={ends} onChange={setEnds} />
             </div>
-            <TimeInput
-              label="Ends hour"
-              value={ends.slice(11, 13)}
-              max={23}
-              onChange={(hour) =>
-                setEnds(`${ends.slice(0, 10)}T${hour}:${ends.slice(14)}`)
-              }
-            />
-            <span aria-hidden="true" className="text-sm text-base-content/60">
-              :
-            </span>
-            <TimeInput
-              label="Ends minute"
-              value={ends.slice(14, 16)}
-              max={59}
-              onChange={(minute) =>
-                setEnds(`${ends.slice(0, 10)}T${ends.slice(11, 13)}:${minute}`)
-              }
-            />
+            {!hasRecurrenceRule && (
+              <>
+                <TimeInput
+                  label="Ends hour"
+                  value={ends.slice(11, 13)}
+                  max={23}
+                  onChange={(hour) =>
+                    setEnds(`${ends.slice(0, 10)}T${hour}:${ends.slice(14)}`)
+                  }
+                />
+                <span
+                  aria-hidden="true"
+                  className="text-sm text-base-content/60"
+                >
+                  :
+                </span>
+                <TimeInput
+                  label="Ends minute"
+                  value={ends.slice(14, 16)}
+                  max={59}
+                  onChange={(minute) =>
+                    setEnds(
+                      `${ends.slice(0, 10)}T${ends.slice(11, 13)}:${minute}`,
+                    )
+                  }
+                />
+              </>
+            )}
           </div>
         </div>
         <label className="block">

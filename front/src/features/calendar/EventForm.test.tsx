@@ -524,4 +524,58 @@ describe("EventForm", () => {
     });
     expect(savedBody(fetchMock, "PATCH").recur_days).toEqual([1, 5]);
   });
+
+  it("shows only one start/end time pair while a recurrence rule is active", async () => {
+    vi.stubGlobal("fetch", fetchRouter());
+    renderInSet(null);
+    // No rule yet: the main Starts/Ends times govern the singular event.
+    expect(screen.getByLabelText("Starts hour")).toBeDefined();
+
+    fireEvent.change(screen.getByLabelText("Repeat"), {
+      target: { value: "weekly" },
+    });
+
+    // Rule active: the recurrence window replaces the main clock pair.
+    expect(screen.queryByLabelText("Starts hour")).toBeNull();
+    expect(screen.queryByLabelText("Ends minute")).toBeNull();
+    expect(screen.getByLabelText("Recurrence start hour")).toBeDefined();
+    expect(screen.getByLabelText("Recurrence end minute")).toBeDefined();
+
+    fireEvent.change(screen.getByLabelText("Repeat"), {
+      target: { value: "" },
+    });
+
+    expect(screen.getByLabelText("Starts hour")).toBeDefined();
+    expect(screen.queryByLabelText("Recurrence start hour")).toBeNull();
+  });
+
+  it("sends the recurrence window as the master clock on create", async () => {
+    const fetchMock = fetchRouter();
+    vi.stubGlobal("fetch", fetchMock);
+    renderInSet(null);
+    fireEvent.change(screen.getByLabelText("Title"), {
+      target: { value: "Calc 2" },
+    });
+    fireEvent.change(screen.getByLabelText("Repeat"), {
+      target: { value: "weekly" },
+    });
+    fireEvent.click(screen.getByRole("checkbox", { name: "Fri" }));
+    setRecurrenceTime("Recurrence start hour", "14");
+    setRecurrenceTime("Recurrence end hour", "17");
+
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    await waitFor(() => {
+      const post = fetchMock.mock.calls.find(
+        (call) => (call[1] as RequestInit)?.method === "POST",
+      );
+      expect(post).toBeDefined();
+    });
+    const body = savedBody(fetchMock, "POST");
+    expect(body.recur_start_time).toBe("14:00");
+    expect(body.recur_end_time).toBe("17:00");
+    // The stored master row opens at the first occurrence's window.
+    expect(new Date(body.starts_at as string).getHours()).toBe(14);
+    expect(new Date(body.ends_at as string).getHours()).toBe(17);
+  });
 });
