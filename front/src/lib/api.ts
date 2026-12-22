@@ -23,6 +23,9 @@ interface ErrorEnvelope {
 }
 
 // Events are UTC instants; list endpoints answer {data} (API.md).
+// Recurrence fields added by F13 (schedule sets): recur_days is always
+// an array (never null); occurrence_date appears only on expanded virtual
+// occurrences whose id names the recurring master.
 export interface Event {
   id: string;
   title: string;
@@ -30,6 +33,14 @@ export interface Event {
   ends_at: string;
   description?: string | null;
   note_id?: string | null;
+  schedule_set_id?: string | null;
+  recur_freq?: string | null;
+  recur_interval?: number;
+  recur_days?: number[];
+  recur_start_time?: string | null;
+  recur_end_time?: string | null;
+  master_event_id?: string | null;
+  occurrence_date?: string | null;
 }
 
 export interface EventsResponse {
@@ -184,6 +195,32 @@ export async function api<T = unknown>(
 // Server envelope fields (API.md validation_error) become "field: message";
 // anything else falls back to the caller's generic failure line.
 // Dashboard composed response (API.md).
+// Schedule sets (F13): containers for recurring events.
+export interface ScheduleSet {
+  id: string;
+  name: string;
+  starts_on: string;
+  ends_on: string;
+  color_token: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface ScheduleSetsResponse {
+  data: ScheduleSet[];
+}
+
+export interface ScheduleSetDetailResponse {
+  id: string;
+  name: string;
+  starts_on: string;
+  ends_on: string;
+  color_token: number;
+  created_at: string;
+  updated_at: string;
+  events: Event[];
+}
+
 export interface DashboardResponse {
   date: string;
   balance: BalanceResponse;

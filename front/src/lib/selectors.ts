@@ -1,4 +1,11 @@
-import type { Event, Note, Task, WalletBalance, Transaction } from "./api";
+import type {
+  Event,
+  Note,
+  ScheduleSet,
+  Task,
+  WalletBalance,
+  Transaction,
+} from "./api";
 import { WALLET_SEED_CASH_ID } from "./api";
 import type { MentionType } from "./mentions";
 
@@ -69,6 +76,7 @@ export function createLinkTitleMap(sources: {
   tasks?: readonly Task[];
   events?: readonly Event[];
   notes?: readonly Note[];
+  scheduleSets?: readonly ScheduleSet[];
 }): Map<string, string> {
   const titles = new Map<string, string>();
   for (const task of sources.tasks ?? [])
@@ -78,6 +86,8 @@ export function createLinkTitleMap(sources: {
   }
   for (const note of sources.notes ?? [])
     titles.set(`note:${note.id}`, note.title);
+  for (const set of sources.scheduleSets ?? [])
+    titles.set(`scheduleSet:${set.id}`, set.name);
   return titles;
 }
 
@@ -85,6 +95,7 @@ export function createLinkTitleResolver(sources: {
   tasks?: readonly Task[];
   events?: readonly Event[];
   notes?: readonly Note[];
+  scheduleSets?: readonly ScheduleSet[];
 }): (kind: MentionType, id: string) => string | undefined {
   const titles = createLinkTitleMap(sources);
   return (kind, id) => titles.get(`${kind}:${id}`);

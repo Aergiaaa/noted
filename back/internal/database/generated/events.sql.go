@@ -10,20 +10,32 @@ import (
 )
 
 const createEvent = `-- name: CreateEvent :one
-INSERT INTO events (id, title, starts_at, ends_at, description, note_id, created_at, updated_at)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-RETURNING id, title, starts_at, ends_at, description, note_id, created_at, updated_at, deleted_at
+INSERT INTO events (
+    id, title, starts_at, ends_at, description, note_id,
+    schedule_set_id, recur_freq, recur_interval, recur_days,
+    recur_start_time, recur_end_time, master_event_id,
+    created_at, updated_at
+)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+RETURNING id, title, starts_at, ends_at, description, note_id, created_at, updated_at, deleted_at, schedule_set_id, recur_freq, recur_interval, recur_days, recur_start_time, recur_end_time, master_event_id
 `
 
 type CreateEventParams struct {
-	ID          string
-	Title       string
-	StartsAt    string
-	EndsAt      string
-	Description *string
-	NoteID      *string
-	CreatedAt   string
-	UpdatedAt   string
+	ID             string
+	Title          string
+	StartsAt       string
+	EndsAt         string
+	Description    *string
+	NoteID         *string
+	ScheduleSetID  *string
+	RecurFreq      *string
+	RecurInterval  int64
+	RecurDays      *string
+	RecurStartTime *string
+	RecurEndTime   *string
+	MasterEventID  *string
+	CreatedAt      string
+	UpdatedAt      string
 }
 
 func (q *Queries) CreateEvent(ctx context.Context, arg CreateEventParams) (Event, error) {
@@ -34,6 +46,13 @@ func (q *Queries) CreateEvent(ctx context.Context, arg CreateEventParams) (Event
 		arg.EndsAt,
 		arg.Description,
 		arg.NoteID,
+		arg.ScheduleSetID,
+		arg.RecurFreq,
+		arg.RecurInterval,
+		arg.RecurDays,
+		arg.RecurStartTime,
+		arg.RecurEndTime,
+		arg.MasterEventID,
 		arg.CreatedAt,
 		arg.UpdatedAt,
 	)
@@ -48,12 +67,19 @@ func (q *Queries) CreateEvent(ctx context.Context, arg CreateEventParams) (Event
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.DeletedAt,
+		&i.ScheduleSetID,
+		&i.RecurFreq,
+		&i.RecurInterval,
+		&i.RecurDays,
+		&i.RecurStartTime,
+		&i.RecurEndTime,
+		&i.MasterEventID,
 	)
 	return i, err
 }
 
 const getEvent = `-- name: GetEvent :one
-SELECT id, title, starts_at, ends_at, description, note_id, created_at, updated_at, deleted_at
+SELECT id, title, starts_at, ends_at, description, note_id, created_at, updated_at, deleted_at, schedule_set_id, recur_freq, recur_interval, recur_days, recur_start_time, recur_end_time, master_event_id
 FROM events
 WHERE id = ?
   AND deleted_at IS NULL
@@ -72,12 +98,19 @@ func (q *Queries) GetEvent(ctx context.Context, id string) (Event, error) {
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.DeletedAt,
+		&i.ScheduleSetID,
+		&i.RecurFreq,
+		&i.RecurInterval,
+		&i.RecurDays,
+		&i.RecurStartTime,
+		&i.RecurEndTime,
+		&i.MasterEventID,
 	)
 	return i, err
 }
 
 const listDeletedEvents = `-- name: ListDeletedEvents :many
-SELECT id, title, starts_at, ends_at, description, note_id, created_at, updated_at, deleted_at
+SELECT id, title, starts_at, ends_at, description, note_id, created_at, updated_at, deleted_at, schedule_set_id, recur_freq, recur_interval, recur_days, recur_start_time, recur_end_time, master_event_id
 FROM events
 WHERE deleted_at IS NOT NULL
 ORDER BY deleted_at DESC, id
@@ -103,6 +136,13 @@ func (q *Queries) ListDeletedEvents(ctx context.Context) ([]Event, error) {
 			&i.CreatedAt,
 			&i.UpdatedAt,
 			&i.DeletedAt,
+			&i.ScheduleSetID,
+			&i.RecurFreq,
+			&i.RecurInterval,
+			&i.RecurDays,
+			&i.RecurStartTime,
+			&i.RecurEndTime,
+			&i.MasterEventID,
 		); err != nil {
 			return nil, err
 		}
@@ -117,25 +157,18 @@ func (q *Queries) ListDeletedEvents(ctx context.Context) ([]Event, error) {
 	return items, nil
 }
 
-const listEventsBetween = `-- name: ListEventsBetween :many
-SELECT id, title, starts_at, ends_at, description, note_id, created_at, updated_at, deleted_at
+const listEventsByScheduleSet = `-- name: ListEventsByScheduleSet :many
+SELECT id, title, starts_at, ends_at, description, note_id, created_at, updated_at, deleted_at, schedule_set_id, recur_freq, recur_interval, recur_days, recur_start_time, recur_end_time, master_event_id
 FROM events
-WHERE starts_at < ?1
-  AND ends_at > ?2
+WHERE schedule_set_id = ?
   AND deleted_at IS NULL
-ORDER BY starts_at
+ORDER BY starts_at, id
 `
 
-type ListEventsBetweenParams struct {
-	ToTime   string
-	FromTime string
-}
-
-// Overlap semantics: an event is in range if it starts before the range
-// ends and ends after the range starts (month/week/day grids).
-// Soft-deleted events are invisible (0004).
-func (q *Queries) ListEventsBetween(ctx context.Context, arg ListEventsBetweenParams) ([]Event, error) {
-	rows, err := q.db.QueryContext(ctx, listEventsBetween, arg.ToTime, arg.FromTime)
+// GET /api/schedule-sets/:id lists every live member: recurring masters,
+// singular events, and detached exceptions.
+func (q *Queries) ListEventsByScheduleSet(ctx context.Context, scheduleSetID *string) ([]Event, error) {
+	rows, err := q.db.QueryContext(ctx, listEventsByScheduleSet, scheduleSetID)
 	if err != nil {
 		return nil, err
 	}
@@ -153,6 +186,72 @@ func (q *Queries) ListEventsBetween(ctx context.Context, arg ListEventsBetweenPa
 			&i.CreatedAt,
 			&i.UpdatedAt,
 			&i.DeletedAt,
+			&i.ScheduleSetID,
+			&i.RecurFreq,
+			&i.RecurInterval,
+			&i.RecurDays,
+			&i.RecurStartTime,
+			&i.RecurEndTime,
+			&i.MasterEventID,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listEventsForRange = `-- name: ListEventsForRange :many
+SELECT id, title, starts_at, ends_at, description, note_id, created_at, updated_at, deleted_at, schedule_set_id, recur_freq, recur_interval, recur_days, recur_start_time, recur_end_time, master_event_id
+FROM events
+WHERE deleted_at IS NULL
+  AND (
+    (recur_freq IS NULL AND starts_at < ?1 AND ends_at > ?2)
+    OR recur_freq IS NOT NULL
+  )
+ORDER BY starts_at
+`
+
+type ListEventsForRangeParams struct {
+	ToTime   string
+	FromTime string
+}
+
+// One read for the grid: non-recurring rows overlapping [from, to] plus
+// every recurring master (its anchor may sit outside the range; expansion
+// happens in the service). Soft-deleted rows stay invisible (0004).
+func (q *Queries) ListEventsForRange(ctx context.Context, arg ListEventsForRangeParams) ([]Event, error) {
+	rows, err := q.db.QueryContext(ctx, listEventsForRange, arg.ToTime, arg.FromTime)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []Event{}
+	for rows.Next() {
+		var i Event
+		if err := rows.Scan(
+			&i.ID,
+			&i.Title,
+			&i.StartsAt,
+			&i.EndsAt,
+			&i.Description,
+			&i.NoteID,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+			&i.DeletedAt,
+			&i.ScheduleSetID,
+			&i.RecurFreq,
+			&i.RecurInterval,
+			&i.RecurDays,
+			&i.RecurStartTime,
+			&i.RecurEndTime,
+			&i.MasterEventID,
 		); err != nil {
 			return nil, err
 		}
@@ -187,7 +286,7 @@ const restoreEvent = `-- name: RestoreEvent :one
 UPDATE events
 SET deleted_at = NULL
 WHERE id = ?
-RETURNING id, title, starts_at, ends_at, description, note_id, created_at, updated_at, deleted_at
+RETURNING id, title, starts_at, ends_at, description, note_id, created_at, updated_at, deleted_at, schedule_set_id, recur_freq, recur_interval, recur_days, recur_start_time, recur_end_time, master_event_id
 `
 
 // Clears deleted_at; a live row is a successful no-op, a missing id is
@@ -205,6 +304,13 @@ func (q *Queries) RestoreEvent(ctx context.Context, id string) (Event, error) {
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.DeletedAt,
+		&i.ScheduleSetID,
+		&i.RecurFreq,
+		&i.RecurInterval,
+		&i.RecurDays,
+		&i.RecurStartTime,
+		&i.RecurEndTime,
+		&i.MasterEventID,
 	)
 	return i, err
 }
@@ -230,24 +336,38 @@ func (q *Queries) SoftDeleteEvent(ctx context.Context, arg SoftDeleteEventParams
 
 const updateEvent = `-- name: UpdateEvent :one
 UPDATE events
-SET title       = ?,
-    starts_at   = ?,
-    ends_at     = ?,
-    description = ?,
-    note_id     = ?,
-    updated_at  = ?
+SET title           = ?,
+    starts_at       = ?,
+    ends_at         = ?,
+    description     = ?,
+    note_id         = ?,
+    schedule_set_id = ?,
+    recur_freq      = ?,
+    recur_interval  = ?,
+    recur_days      = ?,
+    recur_start_time = ?,
+    recur_end_time   = ?,
+    master_event_id  = ?,
+    updated_at       = ?
 WHERE id = ?
-RETURNING id, title, starts_at, ends_at, description, note_id, created_at, updated_at, deleted_at
+RETURNING id, title, starts_at, ends_at, description, note_id, created_at, updated_at, deleted_at, schedule_set_id, recur_freq, recur_interval, recur_days, recur_start_time, recur_end_time, master_event_id
 `
 
 type UpdateEventParams struct {
-	Title       string
-	StartsAt    string
-	EndsAt      string
-	Description *string
-	NoteID      *string
-	UpdatedAt   string
-	ID          string
+	Title          string
+	StartsAt       string
+	EndsAt         string
+	Description    *string
+	NoteID         *string
+	ScheduleSetID  *string
+	RecurFreq      *string
+	RecurInterval  int64
+	RecurDays      *string
+	RecurStartTime *string
+	RecurEndTime   *string
+	MasterEventID  *string
+	UpdatedAt      string
+	ID             string
 }
 
 // Full-column update: the service reads, merges the PATCH, and writes back.
@@ -258,6 +378,13 @@ func (q *Queries) UpdateEvent(ctx context.Context, arg UpdateEventParams) (Event
 		arg.EndsAt,
 		arg.Description,
 		arg.NoteID,
+		arg.ScheduleSetID,
+		arg.RecurFreq,
+		arg.RecurInterval,
+		arg.RecurDays,
+		arg.RecurStartTime,
+		arg.RecurEndTime,
+		arg.MasterEventID,
 		arg.UpdatedAt,
 		arg.ID,
 	)
@@ -272,6 +399,13 @@ func (q *Queries) UpdateEvent(ctx context.Context, arg UpdateEventParams) (Event
 		&i.CreatedAt,
 		&i.UpdatedAt,
 		&i.DeletedAt,
+		&i.ScheduleSetID,
+		&i.RecurFreq,
+		&i.RecurInterval,
+		&i.RecurDays,
+		&i.RecurStartTime,
+		&i.RecurEndTime,
+		&i.MasterEventID,
 	)
 	return i, err
 }

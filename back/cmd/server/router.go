@@ -64,6 +64,13 @@ func (a *app) newRouter() http.Handler {
 			r.Delete("/events/{id}", a.handler.DeleteEvent)
 			r.Post("/events/{id}/restore", a.handler.RestoreEvent)
 
+			r.Get("/schedule-sets", a.handler.ListScheduleSets)
+			r.Post("/schedule-sets", a.handler.CreateScheduleSet)
+			r.Get("/schedule-sets/{id}", a.handler.GetScheduleSet)
+			r.Patch("/schedule-sets/{id}", a.handler.UpdateScheduleSet)
+			r.Delete("/schedule-sets/{id}", a.handler.DeleteScheduleSet)
+			r.Post("/schedule-sets/{id}/restore", a.handler.RestoreScheduleSet)
+
 			r.Get("/notes", a.handler.ListNotes)
 			r.Post("/notes", a.handler.CreateNote)
 			r.Patch("/notes/{id}", a.handler.UpdateNote)

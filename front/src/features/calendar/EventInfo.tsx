@@ -18,13 +18,21 @@ interface EventInfoProps {
   event: Event;
   onClose: () => void;
   onEdit: (event: Event) => void;
+  onEditOccurrence?: (event: Event) => void;
+  onEditSeries?: (event: Event) => void;
 }
 
 // Read-only details card between clicking a block and editing, so the
 // description and full span are visible before any change. It reads the
 // event already fetched with the week — no extra request. Escape and
 // backdrop close come from Modal's focus trap.
-export default function EventInfo({ event, onClose, onEdit }: EventInfoProps) {
+export default function EventInfo({
+  event,
+  onClose,
+  onEdit,
+  onEditOccurrence,
+  onEditSeries,
+}: EventInfoProps) {
   const description = event.description?.trim();
   // Lazy: fetches only when the description actually holds tokens (F9).
   const mentionKinds = useMemo(
@@ -34,6 +42,9 @@ export default function EventInfo({ event, onClose, onEdit }: EventInfoProps) {
     [description],
   );
   const sources = useLinkSources(mentionKinds);
+
+  const isOccurrence = !!event.occurrence_date;
+  const isMaster = !!event.recur_freq;
 
   return (
     <Modal onClose={onClose}>
@@ -48,6 +59,11 @@ export default function EventInfo({ event, onClose, onEdit }: EventInfoProps) {
       <p className="mt-2 text-sm tabular-nums text-base-content/70">
         {formatEventRange(event.starts_at, event.ends_at)}
       </p>
+      {isOccurrence && (
+        <p className="mt-1 text-xs text-base-content/60">
+          Occurrence on {event.occurrence_date}
+        </p>
+      )}
       <div className="mt-3">
         <span className="label-text text-xs uppercase text-base-content/60">
           Description
@@ -75,13 +91,33 @@ export default function EventInfo({ event, onClose, onEdit }: EventInfoProps) {
         >
           Close
         </button>
-        <button
-          type="button"
-          className="btn btn-primary btn-sm"
-          onClick={() => onEdit(event)}
-        >
-          Edit
-        </button>
+        {isOccurrence && onEditOccurrence && (
+          <button
+            type="button"
+            className="btn btn-primary btn-sm"
+            onClick={() => onEditOccurrence(event)}
+          >
+            Edit this occurrence
+          </button>
+        )}
+        {isOccurrence && isMaster && onEditSeries && (
+          <button
+            type="button"
+            className="btn btn-primary btn-sm"
+            onClick={() => onEditSeries(event)}
+          >
+            Edit series
+          </button>
+        )}
+        {!isOccurrence && (
+          <button
+            type="button"
+            className="btn btn-primary btn-sm"
+            onClick={() => onEdit(event)}
+          >
+            Edit
+          </button>
+        )}
       </div>
     </Modal>
   );

@@ -11,33 +11,58 @@ import (
 
 // eventRequest is the POST /api/events body (API.md). DecodeJSON rejects
 // unknown keys, so a drifted frontend shape fails with 400 loudly.
+// Recurrence fields only apply to an event inside a schedule set.
 type eventRequest struct {
-	Title       string  `json:"title"`
-	StartsAt    string  `json:"starts_at"`
-	EndsAt      string  `json:"ends_at"`
-	Description *string `json:"description"`
-	NoteID      *string `json:"note_id"`
+	Title          string  `json:"title"`
+	StartsAt       string  `json:"starts_at"`
+	EndsAt         string  `json:"ends_at"`
+	Description    *string `json:"description"`
+	NoteID         *string `json:"note_id"`
+	ScheduleSetID  *string `json:"schedule_set_id"`
+	RecurFreq      *string `json:"recur_freq"`
+	RecurInterval  *int    `json:"recur_interval"`
+	RecurDays      *[]int  `json:"recur_days"`
+	RecurStartTime *string `json:"recur_start_time"`
+	RecurEndTime   *string `json:"recur_end_time"`
+	MasterEventID  *string `json:"master_event_id"`
 }
 
 // eventPatchRequest: every field optional; absent keeps the stored value.
 type eventPatchRequest struct {
-	Title       *string `json:"title"`
-	StartsAt    *string `json:"starts_at"`
-	EndsAt      *string `json:"ends_at"`
-	Description *string `json:"description"`
-	NoteID      *string `json:"note_id"`
+	Title          *string `json:"title"`
+	StartsAt       *string `json:"starts_at"`
+	EndsAt         *string `json:"ends_at"`
+	Description    *string `json:"description"`
+	NoteID         *string `json:"note_id"`
+	ScheduleSetID  *string `json:"schedule_set_id"`
+	RecurFreq      *string `json:"recur_freq"`
+	RecurInterval  *int    `json:"recur_interval"`
+	RecurDays      *[]int  `json:"recur_days"`
+	RecurStartTime *string `json:"recur_start_time"`
+	RecurEndTime   *string `json:"recur_end_time"`
+	MasterEventID  *string `json:"master_event_id"`
 }
 
 // eventJSON is the wire shape the frontend Event type pins (lib/api.ts).
+// recur_days is always an array (never null); occurrence_date appears only
+// on an expanded virtual occurrence, whose id names the recurring master.
 type eventJSON struct {
-	ID          string  `json:"id"`
-	Title       string  `json:"title"`
-	StartsAt    string  `json:"starts_at"`
-	EndsAt      string  `json:"ends_at"`
-	Description *string `json:"description"`
-	NoteID      *string `json:"note_id"`
-	CreatedAt   string  `json:"created_at"`
-	UpdatedAt   string  `json:"updated_at"`
+	ID             string  `json:"id"`
+	Title          string  `json:"title"`
+	StartsAt       string  `json:"starts_at"`
+	EndsAt         string  `json:"ends_at"`
+	Description    *string `json:"description"`
+	NoteID         *string `json:"note_id"`
+	ScheduleSetID  *string `json:"schedule_set_id"`
+	RecurFreq      *string `json:"recur_freq"`
+	RecurInterval  int     `json:"recur_interval"`
+	RecurDays      []int   `json:"recur_days"`
+	RecurStartTime *string `json:"recur_start_time"`
+	RecurEndTime   *string `json:"recur_end_time"`
+	MasterEventID  *string `json:"master_event_id"`
+	OccurrenceDate *string `json:"occurrence_date,omitempty"`
+	CreatedAt      string  `json:"created_at"`
+	UpdatedAt      string  `json:"updated_at"`
 }
 
 // eventsListResponse pins the list envelope (API.md: {data: []}) instead
@@ -121,11 +146,18 @@ func (h *Handler) CreateEvent(w http.ResponseWriter, r *http.Request) {
 	}
 
 	event, err := h.events.Create(r.Context(), service.EventInput{
-		Title:       req.Title,
-		StartsAt:    starts,
-		EndsAt:      ends,
-		Description: derefParam(req.Description),
-		NoteID:      derefParam(req.NoteID),
+		Title:          req.Title,
+		StartsAt:       starts,
+		EndsAt:         ends,
+		Description:    derefParam(req.Description),
+		NoteID:         derefParam(req.NoteID),
+		ScheduleSetID:  derefParam(req.ScheduleSetID),
+		RecurFreq:      derefParam(req.RecurFreq),
+		RecurInterval:  derefIntParam(req.RecurInterval),
+		RecurDays:      derefDaysParam(req.RecurDays),
+		RecurStartTime: derefParam(req.RecurStartTime),
+		RecurEndTime:   derefParam(req.RecurEndTime),
+		MasterEventID:  derefParam(req.MasterEventID),
 	})
 	if err != nil {
 		writeServiceError(w, err, "create event")
@@ -142,9 +174,16 @@ func (h *Handler) UpdateEvent(w http.ResponseWriter, r *http.Request) {
 	}
 
 	patch := service.EventPatch{
-		Title:       req.Title,
-		Description: req.Description,
-		NoteID:      req.NoteID,
+		Title:          req.Title,
+		Description:    req.Description,
+		NoteID:         req.NoteID,
+		ScheduleSetID:  req.ScheduleSetID,
+		RecurFreq:      req.RecurFreq,
+		RecurInterval:  req.RecurInterval,
+		RecurDays:      req.RecurDays,
+		RecurStartTime: req.RecurStartTime,
+		RecurEndTime:   req.RecurEndTime,
+		MasterEventID:  req.MasterEventID,
 	}
 
 	if req.StartsAt != nil {
@@ -204,14 +243,45 @@ func parseTimeParam(s string) (time.Time, bool) {
 }
 
 func toEventJSON(e service.Event) eventJSON {
-	return eventJSON{
-		ID:          e.ID,
-		Title:       e.Title,
-		StartsAt:    e.StartsAt,
-		EndsAt:      e.EndsAt,
-		Description: e.Description,
-		NoteID:      e.NoteID,
-		CreatedAt:   e.CreatedAt,
-		UpdatedAt:   e.UpdatedAt,
+	days := e.RecurDays
+	if days == nil {
+		days = []int{}
 	}
+
+	return eventJSON{
+		ID:             e.ID,
+		Title:          e.Title,
+		StartsAt:       e.StartsAt,
+		EndsAt:         e.EndsAt,
+		Description:    e.Description,
+		NoteID:         e.NoteID,
+		ScheduleSetID:  e.ScheduleSetID,
+		RecurFreq:      e.RecurFreq,
+		RecurInterval:  e.RecurInterval,
+		RecurDays:      days,
+		RecurStartTime: e.RecurStartTime,
+		RecurEndTime:   e.RecurEndTime,
+		MasterEventID:  e.MasterEventID,
+		OccurrenceDate: e.OccurrenceDate,
+		CreatedAt:      e.CreatedAt,
+		UpdatedAt:      e.UpdatedAt,
+	}
+}
+
+// derefIntParam / derefDaysParam are the create-boundary twins of
+// derefParam for the optional recurrence fields (nil → the zero value).
+func derefIntParam(v *int) int {
+	if v == nil {
+		return 0
+	}
+
+	return *v
+}
+
+func derefDaysParam(v *[]int) []int {
+	if v == nil {
+		return nil
+	}
+
+	return *v
 }

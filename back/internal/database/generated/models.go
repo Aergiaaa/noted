@@ -12,15 +12,22 @@ type Enrollment struct {
 }
 
 type Event struct {
-	ID          string
-	Title       string
-	StartsAt    string
-	EndsAt      string
-	Description *string
-	NoteID      *string
-	CreatedAt   string
-	UpdatedAt   string
-	DeletedAt   *string
+	ID             string
+	Title          string
+	StartsAt       string
+	EndsAt         string
+	Description    *string
+	NoteID         *string
+	CreatedAt      string
+	UpdatedAt      string
+	DeletedAt      *string
+	ScheduleSetID  *string
+	RecurFreq      *string
+	RecurInterval  int64
+	RecurDays      *string
+	RecurStartTime *string
+	RecurEndTime   *string
+	MasterEventID  *string
 }
 
 type Note struct {
@@ -38,6 +45,17 @@ type RecoveryCode struct {
 	CodeHash  string
 	UsedAt    *string
 	CreatedAt string
+}
+
+type ScheduleSet struct {
+	ID         string
+	Name       string
+	StartsOn   string
+	EndsOn     string
+	ColorToken int64
+	CreatedAt  string
+	UpdatedAt  string
+	DeletedAt  *string
 }
 
 type Session struct {

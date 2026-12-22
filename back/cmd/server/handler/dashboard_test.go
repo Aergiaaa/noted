@@ -30,7 +30,7 @@ func newTestDashboardHandler(t *testing.T) (*Handler, http.Handler, *service.Das
 	tasks := service.NewTaskService(q)
 	transactions := service.NewTransactionService(q, "USD")
 	dashboardSvc := service.NewDashboardService(events, notes, tasks, transactions)
-	h := New(nil, events, notes, tasks, nil, transactions, dashboardSvc, false)
+	h := New(nil, events, notes, tasks, nil, transactions, nil, dashboardSvc, false)
 
 	r := chi.NewRouter()
 	r.Get("/api/dashboard", h.GetDashboard)

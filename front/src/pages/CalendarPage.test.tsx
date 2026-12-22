@@ -51,6 +51,11 @@ function notesListResponse() {
   });
 }
 
+// EventForm fetches the schedule sets list on mount for its schedule set picker (F13).
+function scheduleSetsListResponse() {
+  return jsonResponse(200, { data: [] });
+}
+
 const TODAY_KEY = "2026-10-15";
 const WEEK_FROM = new Date(2026, 9, 12).toISOString();
 const WEEK_TO = new Date(2026, 9, 18, 23, 59, 59, 999).toISOString();
@@ -113,6 +118,19 @@ function eventBlock(name: string | RegExp) {
   return screen.getByRole("button", { name });
 }
 
+// Routes the week read, the EventForm catalog reads (notes + schedule sets),
+// and nothing else — occurrence/series tests only open the form.
+function pageFetcher(events: Event[]) {
+  return vi.fn((input: unknown) => {
+    const url = String(input);
+    if (url.includes("/events?")) return Promise.resolve(listResponse(events));
+    if (url.includes("/schedule-sets")) {
+      return Promise.resolve(scheduleSetsListResponse());
+    }
+    return Promise.resolve(notesListResponse());
+  });
+}
+
 async function waitForGrid() {
   await waitFor(() =>
     expect(
@@ -149,7 +167,14 @@ describe("CalendarPage", () => {
   });
 
   it("offers an empty state whose CTA opens the create form", async () => {
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValueOnce(listResponse([])));
+    vi.stubGlobal(
+      "fetch",
+      vi
+        .fn()
+        .mockResolvedValueOnce(listResponse([]))
+        .mockResolvedValueOnce(notesListResponse())
+        .mockResolvedValueOnce(scheduleSetsListResponse()),
+    );
 
     render(<CalendarPage />);
     await waitFor(() =>
@@ -173,6 +198,7 @@ describe("CalendarPage", () => {
       .fn()
       .mockResolvedValueOnce(listResponse([]))
       .mockResolvedValueOnce(notesListResponse())
+      .mockResolvedValueOnce(scheduleSetsListResponse())
       .mockImplementationOnce(
         () =>
           new Promise<Response>((res) => {
@@ -207,7 +233,7 @@ describe("CalendarPage", () => {
     });
 
     await waitFor(() => expect(eventBlock(/Dentist/)).toBeDefined());
-    expect(fetchMock).toHaveBeenCalledTimes(4);
+    expect(fetchMock).toHaveBeenCalledTimes(5);
 
     const postCall = fetchMock.mock.calls.find(
       ([, init]) => (init as RequestInit).method === "POST",
@@ -229,7 +255,8 @@ describe("CalendarPage", () => {
       vi
         .fn()
         .mockResolvedValueOnce(listResponse([]))
-        .mockResolvedValueOnce(notesListResponse()),
+        .mockResolvedValueOnce(notesListResponse())
+        .mockResolvedValueOnce(scheduleSetsListResponse()),
     );
 
     render(<CalendarPage />);
@@ -240,7 +267,7 @@ describe("CalendarPage", () => {
 
     expect(screen.getByText("Title is required.")).toBeDefined();
     // Week list + notes picker source; no save call.
-    expect(vi.mocked(fetch)).toHaveBeenCalledTimes(2);
+    expect(vi.mocked(fetch)).toHaveBeenCalledTimes(3);
   });
 
   it("strips control characters from title and description before saving", async () => {
@@ -249,6 +276,7 @@ describe("CalendarPage", () => {
       .fn()
       .mockResolvedValueOnce(listResponse([]))
       .mockResolvedValueOnce(notesListResponse())
+      .mockResolvedValueOnce(scheduleSetsListResponse())
       .mockResolvedValueOnce(jsonResponse(201, created))
       .mockResolvedValueOnce(listResponse([created]));
     vi.stubGlobal("fetch", fetchMock);
@@ -286,7 +314,8 @@ describe("CalendarPage", () => {
       vi
         .fn()
         .mockResolvedValueOnce(listResponse([]))
-        .mockResolvedValueOnce(notesListResponse()),
+        .mockResolvedValueOnce(notesListResponse())
+        .mockResolvedValueOnce(scheduleSetsListResponse()),
     );
 
     render(<CalendarPage />);
@@ -299,7 +328,7 @@ describe("CalendarPage", () => {
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
 
     expect(screen.getByText("Ends must be after starts.")).toBeDefined();
-    expect(vi.mocked(fetch)).toHaveBeenCalledTimes(2);
+    expect(vi.mocked(fetch)).toHaveBeenCalledTimes(3);
   });
 
   it("renders server-side field errors from a 400", async () => {
@@ -307,6 +336,7 @@ describe("CalendarPage", () => {
       .fn()
       .mockResolvedValueOnce(listResponse([]))
       .mockResolvedValueOnce(notesListResponse())
+      .mockResolvedValueOnce(scheduleSetsListResponse())
       .mockResolvedValueOnce(
         jsonResponse(400, {
           error: {
@@ -336,6 +366,7 @@ describe("CalendarPage", () => {
       .fn()
       .mockResolvedValueOnce(listResponse([]))
       .mockResolvedValueOnce(notesListResponse())
+      .mockResolvedValueOnce(scheduleSetsListResponse())
       .mockRejectedValueOnce(new TypeError("offline"));
     vi.stubGlobal("fetch", fetchMock);
 
@@ -357,6 +388,7 @@ describe("CalendarPage", () => {
       .fn()
       .mockResolvedValueOnce(listResponse([]))
       .mockResolvedValueOnce(notesListResponse())
+      .mockResolvedValueOnce(scheduleSetsListResponse())
       .mockResolvedValueOnce(new Response("nope", { status: 200 }));
     vi.stubGlobal("fetch", fetchMock);
 
@@ -379,6 +411,7 @@ describe("CalendarPage", () => {
       .fn()
       .mockResolvedValueOnce(listResponse([original]))
       .mockResolvedValueOnce(notesListResponse())
+      .mockResolvedValueOnce(scheduleSetsListResponse())
       .mockResolvedValueOnce(jsonResponse(200, renamed))
       .mockResolvedValueOnce(listResponse([renamed]));
     vi.stubGlobal("fetch", fetchMock);
@@ -430,8 +463,8 @@ describe("CalendarPage", () => {
     expect(screen.getByRole("heading", { name: "Edit event" })).toBeDefined();
     expect(screen.getByLabelText("Title")).toHaveProperty("value", "Dentist");
     expect(screen.queryByRole("heading", { name: "Dentist" })).toBeNull();
-    // Edit mounts EventForm, which lazy-loads the notes list for the picker.
-    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+    // Edit mounts EventForm, which lazy-loads the notes list + schedule sets for the pickers.
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(3));
   });
 
   it("closes the details card without opening the form", async () => {
@@ -469,6 +502,77 @@ describe("CalendarPage", () => {
     expect(screen.getByRole("heading", { name: "New event" })).toBeDefined();
   });
 
+  it("edits one occurrence of a recurring event", async () => {
+    const occurrence: Event = {
+      ...eventOn(TODAY_KEY, "Dentist"),
+      occurrence_date: "2026-10-15",
+      recur_freq: "weekly",
+      recur_interval: 1,
+      recur_days: [4],
+      schedule_set_id: "set_fall",
+      master_event_id: null,
+    };
+    vi.stubGlobal("fetch", pageFetcher([occurrence]));
+
+    render(<CalendarPage />);
+    await waitFor(() => expect(eventBlock("Dentist 09:00")).toBeDefined());
+
+    fireEvent.click(eventBlock("Dentist 09:00"));
+    expect(screen.getByText("Occurrence on 2026-10-15")).toBeDefined();
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Edit this occurrence" }),
+    );
+
+    expect(screen.getByRole("heading", { name: "Edit event" })).toBeDefined();
+    // The occurrence carries the set, so the recurrence section opens on it.
+    expect(screen.getByText("Recurrence")).toBeDefined();
+    expect(screen.getByLabelText("Repeat")).toHaveProperty("value", "weekly");
+  });
+
+  it("edits a detached exception without its recurrence section", async () => {
+    const exception: Event = {
+      ...eventOn(TODAY_KEY, "Dentist"),
+      occurrence_date: "2026-10-15",
+      master_event_id: "e_master",
+      schedule_set_id: null,
+    };
+    vi.stubGlobal("fetch", pageFetcher([exception]));
+
+    render(<CalendarPage />);
+    await waitFor(() => expect(eventBlock("Dentist 09:00")).toBeDefined());
+
+    fireEvent.click(eventBlock("Dentist 09:00"));
+    fireEvent.click(
+      screen.getByRole("button", { name: "Edit this occurrence" }),
+    );
+
+    expect(screen.getByRole("heading", { name: "Edit event" })).toBeDefined();
+    // A detached exception is not a series member: no recurrence controls.
+    expect(screen.queryByText("Recurrence")).toBeNull();
+  });
+
+  it("edits the whole series from an occurrence", async () => {
+    const occurrence: Event = {
+      ...eventOn(TODAY_KEY, "Dentist"),
+      occurrence_date: "2026-10-15",
+      recur_freq: "weekly",
+      schedule_set_id: "set_fall",
+      master_event_id: null,
+    };
+    vi.stubGlobal("fetch", pageFetcher([occurrence]));
+
+    render(<CalendarPage />);
+    await waitFor(() => expect(eventBlock("Dentist 09:00")).toBeDefined());
+
+    fireEvent.click(eventBlock("Dentist 09:00"));
+    fireEvent.click(screen.getByRole("button", { name: "Edit series" }));
+
+    expect(screen.getByRole("heading", { name: "Edit event" })).toBeDefined();
+    expect(screen.getByLabelText("Title")).toHaveProperty("value", "Dentist");
+    expect(screen.getByText("Recurrence")).toBeDefined();
+  });
+
   it("shows an error toast when restore fails inside the trash panel", async () => {
     const trashed: Event = { ...eventOn(TODAY_KEY, "Old dentist"), id: "e9" };
     const fetchMock = vi
@@ -504,6 +608,7 @@ describe("CalendarPage", () => {
       .fn()
       .mockResolvedValueOnce(listResponse([original]))
       .mockResolvedValueOnce(notesListResponse())
+      .mockResolvedValueOnce(scheduleSetsListResponse())
       .mockResolvedValueOnce(new Response(null, { status: 204 }))
       .mockResolvedValueOnce(listResponse([]));
     vi.stubGlobal("fetch", fetchMock);
@@ -515,8 +620,8 @@ describe("CalendarPage", () => {
     fireEvent.click(screen.getByRole("button", { name: "Edit" }));
     fireEvent.click(screen.getByRole("button", { name: "Delete" }));
     expect(screen.getByText("Delete this event?")).toBeDefined();
-    // Week list + notes; no mutation yet.
-    expect(fetchMock).toHaveBeenCalledTimes(2);
+    // Week list + notes + schedule-sets; no mutation yet.
+    expect(fetchMock).toHaveBeenCalledTimes(3);
 
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "Yes, delete" }));
@@ -584,6 +689,7 @@ describe("CalendarPage", () => {
       .fn()
       .mockResolvedValueOnce(listResponse([original]))
       .mockResolvedValueOnce(notesListResponse())
+      .mockResolvedValueOnce(scheduleSetsListResponse())
       .mockResolvedValueOnce(new Response(null, { status: 204 }))
       .mockResolvedValueOnce(listResponse([]))
       .mockRejectedValueOnce(new TypeError("offline"));
@@ -766,7 +872,8 @@ describe("CalendarPage", () => {
       vi
         .fn()
         .mockResolvedValueOnce(listResponse([original]))
-        .mockResolvedValueOnce(notesListResponse()),
+        .mockResolvedValueOnce(notesListResponse())
+        .mockResolvedValueOnce(scheduleSetsListResponse()),
     );
 
     render(<CalendarPage />);
@@ -779,8 +886,8 @@ describe("CalendarPage", () => {
 
     expect(screen.queryByText("Delete this event?")).toBeNull();
     expect(screen.getByRole("heading", { name: "Edit event" })).toBeDefined();
-    // Week list + notes only; the delete never fired.
-    expect(vi.mocked(fetch)).toHaveBeenCalledTimes(2);
+    // Week list + notes + schedule-sets; the delete never fired.
+    expect(vi.mocked(fetch)).toHaveBeenCalledTimes(3);
   });
 
   it("keeps the event and drops the confirm when delete fails", async () => {
@@ -791,6 +898,7 @@ describe("CalendarPage", () => {
         .fn()
         .mockResolvedValueOnce(listResponse([original]))
         .mockResolvedValueOnce(notesListResponse())
+        .mockResolvedValueOnce(scheduleSetsListResponse())
         .mockRejectedValueOnce(new TypeError("offline")),
     );
 
@@ -807,7 +915,7 @@ describe("CalendarPage", () => {
     expect(screen.getByText("network request failed")).toBeDefined();
     expect(screen.queryByText("Delete this event?")).toBeNull();
     expect(screen.getByRole("heading", { name: "Edit event" })).toBeDefined();
-    expect(vi.mocked(fetch)).toHaveBeenCalledTimes(3);
+    expect(vi.mocked(fetch)).toHaveBeenCalledTimes(4);
   });
 
   it("ignores a load that settles after unmount", async () => {
@@ -1035,7 +1143,8 @@ describe("CalendarPage", () => {
       vi
         .fn()
         .mockResolvedValueOnce(listResponse([]))
-        .mockResolvedValueOnce(notesListResponse()),
+        .mockResolvedValueOnce(notesListResponse())
+        .mockResolvedValueOnce(scheduleSetsListResponse()),
     );
 
     render(<CalendarPage />);
@@ -1047,8 +1156,8 @@ describe("CalendarPage", () => {
     fireEvent.keyDown(window, { key: "Escape" });
 
     expect(screen.queryByRole("heading", { name: "New event" })).toBeNull();
-    // Week list + notes picker source; Escape never saves.
-    expect(vi.mocked(fetch)).toHaveBeenCalledTimes(2);
+    // Week list + notes picker + schedule-sets source; Escape never saves.
+    expect(vi.mocked(fetch)).toHaveBeenCalledTimes(3);
   });
 
   it("renders the fixed week's day headers", async () => {

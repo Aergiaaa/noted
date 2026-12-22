@@ -7,9 +7,11 @@ package service
 // peer may sit in the trash until purge (DOMAIN.md), so it must not
 // re-fail as "unknown" on an unrelated edit.
 type linkScope struct {
-	task  bool
-	event bool
-	note  bool
+	task        bool
+	event       bool
+	note        bool
+	scheduleSet bool
+	master      bool
 }
 
 // changedLink: the patch presents this field and moves it off the stored
